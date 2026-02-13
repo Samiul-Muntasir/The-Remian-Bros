@@ -1,0 +1,242 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<title>The Remian Bros</title>
+<style>
+body{margin:0;font-family:Arial;background:linear-gradient(135deg,#d9f0ff,#b3e0ff);}
+.container{width:350px;margin:80px auto;background:white;padding:30px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,0.2);}
+h2{text-align:center;color:#007acc;}
+input,select,textarea{width:100%;padding:10px;margin:8px 0;border:1px solid #ccc;border-radius:6px;}
+button{width:100%;padding:10px;background:#007acc;color:white;border:none;border-radius:6px;cursor:pointer;font-weight:bold;}
+button:hover{background:#005fa3;}
+.dashboard{width:90%;margin:20px auto;}
+.card{background:white;padding:20px;margin:15px 0;border-radius:10px;box-shadow:0 5px 15px rgba(0,0,0,0.1);}
+.logout{background:red;}
+.hidden{display:none;}
+.user-item{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #eee;}
+.user-item span{margin-right:10px;}
+</style>
+</head>
+<body>
+
+<!-- SITE PASSWORD -->
+<div class="container" id="sitePassword">
+<h2>The Remian Bros®</h2>
+<input type="password" id="sitePassInput" placeholder="Enter Site Password">
+<button id="enterSitePassword">Enter</button>
+</div>
+
+<!-- LOGIN -->
+<div class="container hidden" id="loginSection">
+<h2>Login</h2>
+<select id="loginType">
+<option value="normal">Normal Login</option>
+<option value="admin">Admin Login</option>
+</select>
+<input type="text" id="username" placeholder="Username">
+<input type="password" id="password" placeholder="Password">
+<div id="message"></div>
+<button id="loginBtn">Login</button>
+</div>
+
+<!-- USER DASHBOARD -->
+<div class="dashboard hidden" id="userDashboard">
+<h2>User Dashboard</h2>
+<div class="card"><h3>Notice</h3><p id="userNotice"></p></div>
+<div class="card"><h3>Description</h3><p id="userDescription"></p></div>
+<div class="card"><h3>Points</h3><p id="userPoints"></p></div>
+<button class="logout" id="userLogout">Logout</button>
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div class="dashboard hidden" id="adminDashboard">
+<h2>Admin Dashboard</h2>
+
+<!-- Create User -->
+<div class="card">
+<h3>Create User</h3>
+<input type="text" id="newUsername" placeholder="Username">
+<input type="password" id="newPassword" placeholder="Password">
+<select id="newRole"><option value="normal">Normal User</option><option value="admin">Admin User</option></select>
+<button id="createUserBtn">Create User</button>
+</div>
+
+<!-- Update Single User -->
+<div class="card">
+<h3>Update User Data</h3>
+<input type="text" id="updateUsername" placeholder="Username">
+<textarea id="updateNotice" placeholder="Notice"></textarea>
+<textarea id="updateDescription" placeholder="Description"></textarea>
+<input type="number" id="updatePoints" placeholder="Points">
+<button id="updateUserBtn">Update</button>
+</div>
+
+<!-- Delete User -->
+<div class="card">
+<h3>Delete User</h3>
+<input type="text" id="deleteUsername" placeholder="Username">
+<button id="deleteUserBtn">Delete</button>
+</div>
+
+<!-- Send to All -->
+<div class="card">
+<h3>Send Notice/Description to All Users</h3>
+<textarea id="sendAllNotice" placeholder="Notice"></textarea>
+<textarea id="sendAllDescription" placeholder="Description"></textarea>
+<button id="sendAllBtn">Send to All</button>
+</div>
+
+<!-- All Users List -->
+<div class="card">
+<h3>All Users (with Points)</h3>
+<div id="allUsers"></div>
+<button id="refreshUsersBtn">Refresh List</button>
+</div>
+
+<button class="logout" id="adminLogout">Logout</button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
+import { getDatabase, ref, set, get, update, remove } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-database.js";
+
+// FIREBASE CONFIG
+const firebaseConfig = {
+apiKey: "AIzaSyAqQx8O6dANb6-IiWkPE4m2i7isWXet9wI",
+authDomain: "the-remian-bros.firebaseapp.com",
+databaseURL: "https://the-remian-bros-default-rtdb.asia-southeast1.firebasedatabase.app",
+projectId: "the-remian-bros",
+storageBucket: "the-remian-bros.firebasestorage.app",
+messagingSenderId: "298780760381",
+appId: "1:298780760381:web:ed0cc95a9fef74357e4d54",
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// SITE PASSWORD
+document.getElementById("enterSitePassword").addEventListener("click", ()=>{
+    const pass = document.getElementById("sitePassInput").value.trim();
+    if(pass === "TRB@SITENTER123"){
+        document.getElementById("sitePassword").classList.add("hidden");
+        document.getElementById("loginSection").classList.remove("hidden");
+    } else {alert("Wrong Site Password");}
+});
+
+// LOGIN
+document.getElementById("loginBtn").addEventListener("click", async ()=>{
+    const user = document.getElementById("username").value.trim();
+    const pass = document.getElementById("password").value.trim();
+    const type = document.getElementById("loginType").value;
+    const message = document.getElementById("message");
+
+    if(!user || !pass){message.innerText="Enter username and password"; return;}
+    const userRef = ref(db, "users/"+user);
+    const snapshot = await get(userRef);
+    if(snapshot.exists()){
+        const data = snapshot.val();
+        if(data.password===pass && data.role===type){
+            if(type==="normal"){
+                document.getElementById("loginSection").classList.add("hidden");
+                document.getElementById("userDashboard").classList.remove("hidden");
+                document.getElementById("userNotice").innerText = data.notice||"";
+                document.getElementById("userDescription").innerText = data.description||"";
+                document.getElementById("userPoints").innerText = data.points||0;
+            } else {
+                document.getElementById("loginSection").classList.add("hidden");
+                document.getElementById("adminDashboard").classList.remove("hidden");
+                showUsers();
+            }
+        } else {message.innerText="Wrong Username or Password";}
+    } else {message.innerText="User does not exist";}
+});
+
+// LOGOUT
+document.getElementById("userLogout").addEventListener("click", ()=>{logoutAll();});
+document.getElementById("adminLogout").addEventListener("click", ()=>{logoutAll();});
+function logoutAll(){
+    document.getElementById("userDashboard").classList.add("hidden");
+    document.getElementById("adminDashboard").classList.add("hidden");
+    document.getElementById("loginSection").classList.remove("hidden");
+}
+
+// CREATE USER
+document.getElementById("createUserBtn").addEventListener("click", async ()=>{
+    const user=document.getElementById("newUsername").value.trim();
+    const pass=document.getElementById("newPassword").value.trim();
+    const role=document.getElementById("newRole").value;
+    if(!user || !pass){alert("Enter username and password"); return;}
+    const userRef=ref(db,"users/"+user);
+    const snap = await get(userRef);
+    if(snap.exists()){alert("User exists"); return;}
+    set(userRef,{username:user,password:pass,role:role,notice:"",description:"",points:0});
+    alert("User Created"); showUsers();
+});
+
+// UPDATE USER
+document.getElementById("updateUserBtn").addEventListener("click", async ()=>{
+    const user=document.getElementById("updateUsername").value.trim();
+    const notice=document.getElementById("updateNotice").value.trim();
+    const desc=document.getElementById("updateDescription").value.trim();
+    const points=Number(document.getElementById("updatePoints").value)||0;
+    const userRef=ref(db,"users/"+user);
+    const snap=await get(userRef);
+    if(snap.exists()){
+        update(userRef,{notice,description:desc,points});
+        alert("Updated"); showUsers();
+    } else {alert("User does not exist");}
+});
+
+// DELETE USER
+document.getElementById("deleteUserBtn").addEventListener("click", async ()=>{
+    const user=document.getElementById("deleteUsername").value.trim();
+    const userRef=ref(db,"users/"+user);
+    const snap=await get(userRef);
+    if(snap.exists()){remove(userRef); alert("Deleted"); showUsers();}
+    else{alert("User does not exist");}
+});
+
+// SHOW ALL USERS
+document.getElementById("refreshUsersBtn").addEventListener("click", showUsers);
+async function showUsers(){
+    const div=document.getElementById("allUsers");
+    div.innerHTML="";
+    const snap=await get(ref(db,"users"));
+    if(snap.exists()){
+        const data=snap.val();
+        for(let u in data){
+            div.innerHTML+=`<div class="user-item"><span>${u} (${data[u].role})</span><span>Points: ${data[u].points||0}</span></div>`;
+        }
+    }
+}
+
+// SEND NOTICE/DESCRIPTION TO ALL
+document.getElementById("sendAllBtn").addEventListener("click", async ()=>{
+    const notice=document.getElementById("sendAllNotice").value.trim();
+    const desc=document.getElementById("sendAllDescription").value.trim();
+    if(!notice && !desc){alert("Enter notice or description"); return;}
+    const snap=await get(ref(db,"users"));
+    if(snap.exists()){
+        const data = snap.val();
+        for(let u in data){
+            const userRef=ref(db,"users/"+u);
+            const updateData = {};
+            if(notice) updateData.notice = notice;
+            if(desc) updateData.description = desc;
+            update(userRef, updateData);
+        }
+        alert("Sent to all users (points not changed)"); showUsers();
+    }
+});
+
+// DEFAULT ADMIN
+(async function(){
+    const adminRef=ref(db,"users/admin");
+    const snap=await get(adminRef);
+    if(!snap.exists()){set(adminRef,{username:"admin",password:"admin123",role:"admin",notice:"",description:"",points:0});}
+})();
+</script>
+
+</body>
+</html>
+
